@@ -1,8 +1,10 @@
 mod util;
+mod y2016;
 mod y2022;
 mod y2023;
 mod y2024;
 mod y2025;
+mod y2026;
 
 use clap::{command, Parser};
 use std::time::Instant;
@@ -71,6 +73,10 @@ fn solve_with_time_tracking(years: Vec<usize>, days: Vec<u8>) {
 
 fn get_day_solvers(year: usize, day: &u8) -> (SolverFn, SolverFn) {
     match year {
+        2016 => match day {
+            1 => make_solver!(y2016, day01),
+            _ => unimplemented!(),
+        },
         2022 => match day {
             1 => make_solver!(y2022, day01),
             2 => make_solver!(y2022, day02),
@@ -155,6 +161,21 @@ fn get_day_solvers(year: usize, day: &u8) -> (SolverFn, SolverFn) {
             10 => make_solver!(y2025, day10),
             11 => make_solver!(y2025, day11),
             12 => make_solver!(y2025, day12),
+            _ => unimplemented!(),
+        },
+        2026 => match day {
+            1 => make_solver!(y2026, day01),
+            2 => make_solver!(y2026, day02),
+            3 => make_solver!(y2026, day03),
+            4 => make_solver!(y2026, day04),
+            5 => make_solver!(y2026, day05),
+            6 => make_solver!(y2026, day06),
+            7 => make_solver!(y2026, day07),
+            8 => make_solver!(y2026, day08),
+            9 => make_solver!(y2026, day09),
+            10 => make_solver!(y2026, day10),
+            11 => make_solver!(y2026, day11),
+            12 => make_solver!(y2026, day12),
             _ => unimplemented!(),
         },
         _ => unimplemented!(),

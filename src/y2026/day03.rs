@@ -40,7 +40,7 @@ fn count_squares(x: usize, y: usize, grid: &[Vec<bool>]) -> usize {
 
 // How many squares does the grid contain, including rotated squares?
 pub fn part_2(input: &str) -> usize {
-    let trees = parse_input(input);
+    let mut trees = parse_input(input);
 
     let positions: Vec<(usize, usize)> = trees
         .iter()
@@ -54,49 +54,34 @@ pub fn part_2(input: &str) -> usize {
         .flatten()
         .collect();
 
-    let mut visited = HashSet::new();
     let mut result = 0;
     for (i, &(x1, y1)) in positions.iter().enumerate() {
         for &(x2, y2) in positions.iter().skip(i + 1) {
-            if square_exists(x1, y1, x2, y2, &positions, &visited) {
+            if square_exists(x1, y1, x2, y2, &trees).unwrap_or_default() {
                 result += 1;
             }
         }
-        visited.insert((x1, y1));
+        trees[x1][y1] = false; // prevent this one from being counted in other candidates
     }
     result
 }
 
 // Check whether square exists by checking the next two points, accounting for rotation
-fn square_exists(
-    x1: usize,
-    y1: usize,
-    x2: usize,
-    y2: usize,
-    positions: &[(usize, usize)],
-    visited: &HashSet<(usize, usize)>,
-) -> bool {
-    let xd = x2 - x1;
-    if y1 > y2 {
-        return false;
-    };
-    let yd = y2 - y1;
-    if xd > y2 {
-        return false;
-    };
-    let pos3 = (x2 + yd, y2 - xd);
-    if yd > pos3.1 {
-        return false;
-    };
-    let pos4 = (pos3.0 - xd, pos3.1 - yd);
-    if visited.contains(&pos3) || visited.contains(&pos4) {
-        return false;
-    }
+fn square_exists(x1: usize, y1: usize, x2: usize, y2: usize, trees: &[Vec<bool>]) -> Option<bool> {
+    let xd = x2.checked_sub(x1)?;
+    let yd = y2.checked_sub(y1)?;
 
-    if positions.contains(&pos3) && positions.contains(&pos4) {
-        return true;
-    }
-    false
+    let x3 = x2.checked_add(yd)?;
+    let y3 = y2.checked_sub(xd)?;
+
+    let x4 = x3.checked_sub(xd)?;
+    let y4 = y3.checked_sub(yd)?;
+
+    Some(
+        *trees.get(x3)?.get(y3)?
+        && *trees.get(x4)?.get(y4)?
+    )
+
 }
 
 #[cfg(test)]

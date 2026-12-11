@@ -1,4 +1,9 @@
-use std::{collections::HashSet, dbg, str::FromStr, vec};
+use std::{
+    collections::{HashMap, HashSet},
+    dbg,
+    str::FromStr,
+    vec,
+};
 
 #[derive(Clone, Debug)]
 enum Button {
@@ -70,25 +75,27 @@ fn to_octal(mut x: usize) -> usize {
     out
 }
 
-// What is the sum of every number reachable in at most three button presses?
-pub fn part_1(input: &str) -> usize {
+fn parse_input(input: &str) -> Vec<Button> {
     let buttons: Vec<Button> = input
         .split_whitespace()
         .map(|s| Button::from_str(s).unwrap())
         .collect();
+    buttons
+}
 
-    let mut frontier: Vec<(usize, Vec<Button>)> = vec![(0, vec![])];
+// What is the sum of every number reachable in at most three button presses?
+pub fn part_1(input: &str) -> usize {
+    let buttons = parse_input(input);
+
+    let mut frontier: Vec<(usize, usize)> = vec![(0, 0)];
     let mut seen: HashSet<usize> = HashSet::new();
 
-    while let Some((num, buttons_pressed)) = frontier.pop() {
-        dbg!(num, &buttons_pressed);
+    while let Some((num, nr_buttons_pressed)) = frontier.pop() {
         seen.insert(num);
-        if buttons_pressed.len() < 3 {
+        if nr_buttons_pressed < 3 {
             for b in &buttons {
-                let mut next_buttons_pressed = buttons_pressed.clone();
-                next_buttons_pressed.push(b.clone());
                 let next_num = b.press(num);
-                frontier.push((next_num, next_buttons_pressed));
+                frontier.push((next_num, nr_buttons_pressed + 1));
             }
         }
     }
@@ -96,8 +103,33 @@ pub fn part_1(input: &str) -> usize {
     seen.iter().sum()
 }
 
+// What is the sum of every number (at most 4 digits) reachable in any number of button presses?
 pub fn part_2(input: &str) -> usize {
-    0
+    let buttons = parse_input(input);
+
+    let mut frontier: Vec<usize> = vec![0];
+    let mut seen: [usize; 10000] = [0; 10000];
+
+    while let Some(num) = frontier.pop() {
+        if seen[num] == 1 {
+            continue;
+        }
+        seen[num] = 1;
+
+        for b in &buttons {
+            let next_num = b.press(num);
+            if next_num <= 9999 {
+                frontier.push(next_num);
+            }
+        }
+    }
+
+    seen.iter()
+        .enumerate()
+        .skip(1)
+        .filter(|(_, x)| **x == 1)
+        .map(|(i, _)| i)
+        .sum()
 }
 
 #[cfg(test)]
@@ -126,16 +158,16 @@ mod tests {
 
     #[test]
     fn test_part_1() {
-        assert_eq!(part_1(&load_input("inputs/2026/day_5")), 0);
+        assert_eq!(part_1(&load_input("inputs/2026/day_5")), 23055);
     }
 
     #[test]
     fn test_part_2_example() {
-        assert_eq!(part_2(EXAMPLE_INPUT_1), 0);
+        assert_eq!(part_2(EXAMPLE_INPUT_1), 35332647);
     }
 
-    // #[test]
-    // fn test_part_2() {
-    //     assert_eq!(part_2(&load_input("inputs/2026/day_5")), 0);
-    // }
+    #[test]
+    fn test_part_2() {
+        assert_eq!(part_2(&load_input("inputs/2026/day_5")), 38595490);
+    }
 }

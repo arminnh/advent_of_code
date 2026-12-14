@@ -1,8 +1,6 @@
-use core::panic;
-use std::{
-    collections::{HashMap, HashSet},
-    fmt::Debug,
-};
+use std::{collections::HashMap, fmt::Debug};
+
+use crate::util::matrix::Matrix;
 
 #[derive(Debug)]
 struct Location {
@@ -134,123 +132,56 @@ pub fn part_2(input: &str) -> String {
             }
         }
     }
-    let n = variable_indices.len();
-    let mut grid_x: Vec<Vec<f64>> = vec![vec![0.0; n + 1]; locations.len()];
-    let mut grid_y: Vec<Vec<f64>> = vec![vec![0.0; n + 1]; locations.len()];
+    let variable_count = variable_indices.len();
 
-    for (i, l) in locations.iter().enumerate() {
-        match &l.relation {
-            Relation::Literal { x, y } => {
-                let j = *variable_indices.get(&l.name).unwrap();
-                grid_x[i][j] = 1.0;
-                grid_x[i][n] = *x as f64;
+    let mut matrix = build_matrix(&locations, &variable_indices);
+    let pivot_cols = matrix.reduced_row_echelon_form(variable_count);
 
-                grid_y[i][j] = 1.0;
-                grid_y[i][n] = *y as f64;
-            }
-            Relation::RelativeTo { other, dx, dy } => {
-                let j = *variable_indices.get(&l.name).unwrap();
-                let k = *variable_indices.get(&other).unwrap();
-                grid_x[i][j] += 1.0;
-                grid_x[i][k] += -1.0;
-                grid_x[i][n] += *dx as f64;
+    let target_col = variable_indices[&"X".to_string()];
+    let x = matrix
+        .unique_variable_value(target_col, variable_count, variable_count, &pivot_cols)
+        .unwrap();
+    let y = matrix
+        .unique_variable_value(target_col, variable_count, variable_count + 1, &pivot_cols)
+        .unwrap();
 
-                grid_y[i][j] += 1.0;
-                grid_y[i][k] += -1.0;
-                grid_y[i][n] += *dy as f64;
-            }
-            Relation::Between { a, b } => {
-                let j = *variable_indices.get(&l.name).unwrap();
-                let k = *variable_indices.get(&a).unwrap();
-                let l = *variable_indices.get(&b).unwrap();
-                grid_x[i][j] += 2.0;
-                grid_x[i][k] += -1.0;
-                grid_x[i][l] += -1.0;
-
-                grid_y[i][j] += 2.0;
-                grid_y[i][k] += -1.0;
-                grid_y[i][l] += -1.0;
-            }
-        }
-    }
-
-    let pivot_cols_x = reduced_row_echelon_form(&mut grid_x);
-    let pivot_cols_y = reduced_row_echelon_form(&mut grid_y);
-
-    let target_col = *variable_indices.get(&"X".to_string()).unwrap();
-    let x_i = pivot_cols_x.iter().position(|c| *c == target_col).unwrap();
-    let y_i = pivot_cols_y.iter().position(|c| *c == target_col).unwrap();
-
-    let out = format!(
-        "{},{}",
-        grid_x[x_i][n].round() as i64,
-        grid_y[y_i][n].round() as i64
-    );
-    out
+    format!("{},{}", x.round() as i64, y.round() as i64)
 }
 
-// Transform m x n matrix into reduced row-echelon form
-fn reduced_row_echelon_form(grid: &mut [Vec<f64>]) -> Vec<usize> {
-    if grid.is_empty() || grid[0].is_empty() {
-        return vec![];
-    }
-    let m = grid.len();
-    let n = grid[0].len();
-    let mut pivot_row = 0;
-    let epsilon = 1e-9;
-    let mut pivot_columns = Vec::new();
+// Build augmented matrix with 2 rhs columns: one for x, one for y
+fn build_matrix(
+    locations: &Vec<Location>,
+    variable_indices: &HashMap<&String, usize>,
+) -> Matrix<f64> {
+    let n = variable_indices.len();
+    let mut matrix = Matrix::new(locations.len(), n + 2, 0.0);
 
-    for col in 0..(n - 1) {
-        // Find next pivot
-        let i_max = grid[pivot_row..]
-            .iter()
-            .enumerate()
-            .max_by(|(_, row_a), (_, row_b)| row_a[col].abs().total_cmp(&row_b[col].abs()))
-            .map(|(i, _)| pivot_row + i);
-
-        let Some(i_max) = i_max else {
-            break;
-        };
-
-        if grid[i_max][col].abs() < epsilon {
-            // No pivot in this column
-            continue;
-        }
-
-        // Swap pivot into position
-        grid.swap(pivot_row, i_max);
-
-        let pivot = grid[pivot_row][col];
-
-        // Normalize pivot row
-        for j in 0..n {
-            grid[pivot_row][j] /= pivot;
-        }
-
-        // Eliminate this column from every other row
-        for i in 0..m {
-            if i == pivot_row {
-                continue;
+    for (i, l) in locations.iter().enumerate() {
+        let j = *variable_indices.get(&l.name).unwrap();
+        match &l.relation {
+            Relation::Literal { x, y } => {
+                matrix[(i, j)] += 1.0;
+                matrix[(i, n)] = *x as f64;
+                matrix[(i, n + 1)] = *y as f64;
             }
-            let factor = grid[i][col];
-            if factor.abs() < epsilon {
-                continue;
+            Relation::RelativeTo { other, dx, dy } => {
+                let k = variable_indices[other];
+                matrix[(i, j)] += 1.0;
+                matrix[(i, k)] -= 1.0;
+                matrix[(i, n)] += *dx as f64;
+                matrix[(i, n + 1)] += *dy as f64;
             }
-
-            for j in 0..n {
-                grid[i][j] -= factor * grid[pivot_row][j];
+            Relation::Between { a, b } => {
+                let k = variable_indices[a];
+                let l = variable_indices[b];
+                matrix[(i, j)] += 2.0;
+                matrix[(i, k)] -= 1.0;
+                matrix[(i, l)] -= 1.0;
             }
-        }
-
-        pivot_row += 1;
-        pivot_columns.push(col);
-
-        if pivot_row == grid.len() {
-            break;
         }
     }
 
-    pivot_columns
+    matrix
 }
 
 #[cfg(test)]
